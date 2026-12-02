@@ -4,11 +4,14 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createPool, type Pool } from '@jksh/db';
+import { createPool, withActorContext, type Pool } from '@jksh/db';
+import { updateCatalogItemCommandSchema } from '@jksh/contracts';
 import { migrate } from '@jksh/db/migrate';
 import type { ActorContext } from '@jksh/contracts';
 import { resolveAdminAfterVerify, buildAdminActor } from './admin-auth';
+import { contextForActor } from './db-context';
 import {
+  createCategory,
   createCatalogItem,
   updateCatalogItem,
   upsertOutletItemOverride,
@@ -144,6 +147,7 @@ describe.skipIf(!RUN)('Billing V1 Stage 1 - catalog + publication', () => {
         [adminPhone, ownerAPhone, ownerBPhone],
       ]);
       await pool.query(`delete from billing.catalog_items where brand_id = $1`, [brand]);
+      await pool.query(`delete from billing.categories where brand_id = $1`, [brand]);
       await pool.query(`delete from billing.tax_profiles where brand_id = $1`, [brand]);
       await pool.query(`delete from billing.brands where id = $1`, [brand]);
     } catch {
@@ -226,6 +230,14 @@ describe.skipIf(!RUN)('Billing V1 Stage 1 - catalog + publication', () => {
     await updateCatalogItem(pool, admin, a.id, { price: '18.00' });
     const menuStill = await getPublishedMenu(pool, admin, outletA);
     expect(menuStill?.items.find((i) => i.name === `Masala Chai ${S}`)?.price).toBe('15.00');
+    const history = await pool.query(
+      `select scope, outlet_id, old_price, new_price from billing.catalog_price_history
+        where catalog_item_id = $1`,
+      [a.id],
+    );
+    expect(history.rows).toEqual([
+      { scope: 'master_item', outlet_id: null, old_price: '15.00', new_price: '18.00' },
+    ]);
   }, 60_000);
 
   it('preserves an outlet price override, and only an explicit overwrite clears it', async () => {
@@ -434,6 +446,108 @@ describe.skipIf(!RUN)('Billing V1 Stage 1 - catalog + publication', () => {
       }),
     ).rejects.toThrow(/Denied/);
   });
+  it.each([true, false])(
+    'saves an outlet combo item name and price, then publishes it (has category: %s)',
+    async (hasCategory) => {
+      const admin = await actorFor(adminPhone);
+      const ownerA = await actorFor(ownerAPhone);
+      const ownerB = await actorFor(ownerBPhone);
+      const profile = await createTaxProfile(pool, admin, {
+        brandId: brand,
+        name: `Combo tax ${String(hasCategory)} ${S}`,
+        hsnCode: '2106',
+        gstRate: '5',
+      });
+      const categoryId = hasCategory
+        ? (
+            await createCategory(pool, ownerA, {
+              brandId: brand,
+              outletId: outletA,
+              name: `Combos ${S}`,
+              displayOrder: 0,
+            })
+          ).id
+        : null;
+      const item = await createCatalogItem(pool, ownerA, {
+        brandId: brand,
+        outletId: outletA,
+        ...(categoryId ? { categoryId } : {}),
+        name: `Chai Combo ${S}`,
+        price: '40.00',
+        taxProfileId: profile.id,
+        isAvailable: true,
+        offlineSaleAllowed: true,
+        addonGroupIds: [],
+      });
+      const publication = {
+        brandId: brand,
+        scope: 'outlet' as const,
+        originOutletId: outletA,
+        overwritePrice: false,
+        forcedFields: [],
+        notes: `stage1-${S}`,
+      };
+      await createAndApplyPublication(pool, ownerA, publication);
+      const oldMenu = await getPublishedMenu(pool, admin, outletA);
+      const newName = `Chai + Biscuits ${S}`;
+
+      // Match the payload sent by the menu's Save changes form.
+      await updateCatalogItem(
+        pool,
+        ownerA,
+        item.id,
+        updateCatalogItemCommandSchema.parse({ name: newName, price: '45.00', categoryId }),
+      );
+      const pricing = await listOutletMenuForPricing(pool, ownerA, outletA);
+      expect(pricing.items.find((entry) => entry.catalogItemId === item.id)).toMatchObject({
+        name: newName,
+        masterPrice: '45.00',
+        categoryId,
+      });
+      const history = await withActorContext(pool, contextForActor(ownerA), (client) =>
+        client.query(
+          `select scope, outlet_id, old_price, new_price from billing.catalog_price_history
+            where catalog_item_id = $1`,
+          [item.id],
+        ),
+      );
+      expect(history.rows).toEqual([
+        { scope: 'outlet_item', outlet_id: outletA, old_price: '40.00', new_price: '45.00' },
+      ]);
+      await expect(
+        updateCatalogItem(pool, ownerB, item.id, { name: 'Wrong outlet', price: '1.00' }),
+      ).rejects.toThrow(/not found|Denied/);
+
+      // Saving only changes the draft; publishing updates the POS snapshot.
+      const draftMenu = await getPublishedMenu(pool, admin, outletA);
+      expect(draftMenu?.items.find((entry) => entry.catalogItemId === item.id)).toMatchObject({
+        name: `Chai Combo ${S}`,
+        price: '40.00',
+      });
+      const result = await createAndApplyPublication(pool, ownerA, publication);
+      expect(result.status).toBe('completed');
+      expect(result.targets).toMatchObject([{ outletId: outletA, status: 'succeeded' }]);
+      const published = await getPublishedMenu(pool, admin, outletA);
+      expect(published?.items.find((entry) => entry.catalogItemId === item.id)).toMatchObject({
+        name: newName,
+        price: '45.00',
+      });
+      expect(published?.checksum).not.toBe(oldMenu?.checksum);
+      const historical = await pool.query(
+        `select vi.item_name, vi.price from billing.outlet_menu_version_items vi
+          join billing.outlet_menu_versions v on v.id = vi.outlet_menu_version_id
+          where v.outlet_id = $1 and v.version = $2 and vi.catalog_item_id = $3`,
+        [outletA, oldMenu?.version, item.id],
+      );
+      expect(historical.rows).toEqual([{ item_name: `Chai Combo ${S}`, price: '40.00' }]);
+      expect(
+        (await getPublishedMenu(pool, admin, outletB))?.items.some(
+          (entry) => entry.catalogItemId === item.id,
+        ),
+      ).toBe(false);
+    },
+  );
+
   it('shows outlet names, publishes removal/restoration only to that outlet and keeps master history', async () => {
     const admin = await actorFor(adminPhone);
     const ownerA = await actorFor(ownerAPhone);

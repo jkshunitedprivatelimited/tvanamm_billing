@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import type { MasterMenuView } from '@jksh/identity';
+import type { MasterMenuView, PublicationResult } from '@jksh/identity';
+import { publicationFeedback } from './publication-feedback';
 
 interface OutletRow {
   id: string;
@@ -226,12 +227,7 @@ export function MenuManager({
     const { ok, data } = await req('/api/v1/menu-publications', 'POST', body);
     setBusy(false);
     if (!ok) return setMsg({ kind: 'error', text: errText(data) });
-    const r = data as { status: string; targets: { status: string }[] };
-    const okCount = r.targets.filter((t) => t.status === 'succeeded').length;
-    setMsg({
-      kind: 'ok',
-      text: `Published to ${String(okCount)} outlet${okCount === 1 ? '' : 's'} — live now.`,
-    });
+    setMsg(publicationFeedback(data as PublicationResult, outlets));
     router.refresh();
   }
 

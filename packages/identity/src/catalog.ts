@@ -356,12 +356,16 @@ export async function updateCatalogItem(
     const priceChanged = cmd.price !== undefined && cmd.price !== item.price;
     const gstChanged = effectiveGstRate !== undefined && effectiveGstRate !== item.gst_rate;
     if (priceChanged || gstChanged) {
+      // Outlet-owned items need outlet-scoped history so the owner's RLS
+      // permissions also cover this insert in the save transaction.
       await client.query(
         `insert into billing.catalog_price_history
-           (scope, catalog_item_id, old_price, new_price, old_gst_rate, new_gst_rate, changed_by)
-         values ('master_item',$1,$2,$3,$4,$5,$6)`,
+           (scope, catalog_item_id, outlet_id, old_price, new_price, old_gst_rate, new_gst_rate, changed_by)
+         values ($1,$2,$3,$4,$5,$6,$7,$8)`,
         [
+          item.outlet_id ? 'outlet_item' : 'master_item',
           itemId,
+          item.outlet_id,
           item.price,
           cmd.price ?? item.price,
           item.gst_rate,

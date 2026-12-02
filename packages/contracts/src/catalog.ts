@@ -69,7 +69,8 @@ export type CreateCatalogItemCommand = z.infer<typeof createCatalogItemCommandSh
 
 export const updateCatalogItemCommandSchema = createCatalogItemCommandShape
   .partial()
-  .omit({ brandId: true, outletId: true });
+  .omit({ brandId: true, outletId: true })
+  .extend({ categoryId: z.uuid().nullable().optional() });
 export type UpdateCatalogItemCommand = z.infer<typeof updateCatalogItemCommandSchema>;
 
 /** Field-level outlet override. Any omitted field inherits from master. */
