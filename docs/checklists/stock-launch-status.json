@@ -31,7 +31,7 @@
     },
     {
       "id": "owner_outlet_rollout",
-      "status": "tested_pending_release",
+      "status": "deployed_pending_acceptance",
       "migration": "0020_owner_outlet_rollout.sql"
     },
     {
@@ -45,12 +45,12 @@
     },
     {
       "id": "worker_status_and_stale_run_visibility",
-      "status": "tested_pending_release",
+      "status": "deployed_pending_acceptance",
       "migration": "0022_worker_status.sql"
     },
     {
       "id": "worker_hosting_and_operational_acceptance",
-      "status": "tested_pending_release"
+      "status": "deployed_pending_acceptance"
     },
     {
       "id": "sop_measurements_and_approval",
@@ -59,7 +59,7 @@
     {
       "id": "materials_units_recipe_mapping",
       "status": "deployed_pending_acceptance",
-      "evidence": "SOP coverage screen: per menu item stage (SOP \u2192 Stock items \u2192 recipe \u2192 publish \u2192 Billing link), unmatched ingredient names, outlet-created items without recipes. Actual mapping work needs approved SOP data."
+      "evidence": "SOP coverage screen: per menu item stage (SOP → Stock items → recipe → publish → Billing link), unmatched ingredient names, outlet-created items without recipes. Actual mapping work needs approved SOP data."
     },
     {
       "id": "physical_opening_counts",
@@ -82,7 +82,7 @@
     },
     {
       "id": "stock_offline_queue_recovery",
-      "status": "tested_pending_release",
+      "status": "deployed_pending_acceptance",
       "evidence": "POS device queue (IndexedDB) for purchases, wastage, prepared bases and discards; per-employee, ordered, idempotent resend; refused entries kept until dismissed. Counts submit online for Central/owner approval and do not enter the offline queue. Device acceptance pending."
     },
     {
@@ -108,7 +108,7 @@
     },
     {
       "id": "shiprocket_booking_tracking_returns_reconciliation",
-      "status": "tested_pending_release"
+      "status": "deployed_pending_acceptance"
     },
     {
       "id": "outlet_hardware_and_offline_acceptance",
@@ -120,7 +120,8 @@
     },
     {
       "id": "production_migrations_and_scoped_rollout",
-      "status": "tested_pending_release"
+      "status": "deployed",
+      "evidence": "Billing 0036 and Stock 0028 applied; matching event signing configured on both apps; counts and alerts scoped to Balaji Nagar."
     },
     {
       "id": "verified_prepaid_fulfilment",
@@ -160,7 +161,7 @@
     "billingBuild": "passed",
     "productionDependencyAudit": "zero vulnerabilities",
     "browserDeviceAcceptance": "browser host unavailable; actual local app login, count submission, duplicate retry and owner approval passed; real outlet-device acceptance pending",
-    "productionDeployment": "release in preparation; production migrations, shared event signing and scoped Balaji counts/alerts configured",
+    "productionDeployment": "b7698fa deployed to Admin and Billing on 2026-12-04; health checks passed, events/alerts completed, courier tracking paused until provider setup",
     "productionConfiguration": {
       "billingMigration": "0036_refund_lines_unique.sql applied",
       "stockMigration": "0028_courier_bookings.sql applied",
