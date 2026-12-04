@@ -72,9 +72,18 @@ export function FulfilmentClient({
       render: (o) => {
         const selected = wh[o.id] ?? defaultWh;
         return selected &&
-          ['paid', 'approved', 'allocated', 'partially_dispatched'].includes(o.status) ? (
+          [
+            'paid',
+            'approved',
+            'allocated',
+            'partially_dispatched',
+            'dispatched',
+            'partially_received',
+            'received',
+            'closed',
+          ].includes(o.status) ? (
           <Link href={`/stock/ops/fulfilment/${o.id}/shipping?warehouseId=${selected}`}>
-            Prepare delivery
+            Delivery & tracking
           </Link>
         ) : (
           <span>—</span>

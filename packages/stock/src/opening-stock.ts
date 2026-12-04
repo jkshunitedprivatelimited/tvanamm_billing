@@ -111,6 +111,13 @@ export async function saveOpeningStock(
         subjectId: line.itemId,
         data: { quantity: line.quantity, submissionId },
       });
+      // Zero is an out-of-stock boundary, not an assumed reorder quantity.
+      // Preserve any limit the owner has already chosen.
+      await client.query(
+        `insert into stock.low_stock_rules (organization_id,franchise_id,outlet_id,item_id,threshold_base,enabled)
+         values ($1,$2,$3,$4,0,true) on conflict(outlet_id,item_id) do nothing`,
+        [actor.organizationId, location.franchise_id, outletId, line.itemId],
+      );
     }
     await client.query(
       'insert into stock.opening_stock_submissions(id,organization_id,outlet_id,actor_account_id,lines) values($1,$2,$3,$4,$5)',

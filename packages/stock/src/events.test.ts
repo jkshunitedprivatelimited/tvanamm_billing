@@ -1,5 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { canonicalJson, signEventPayload, verifyEventSignature } from './events';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  canonicalJson,
+  signEventPayload,
+  verifyEventSignature,
+  assertStockEventSigningConfigured,
+} from './events';
 import { StockError } from './errors';
 
 describe('canonicalJson', () => {
@@ -20,6 +25,7 @@ describe('event signing', () => {
     process.env.STOCK_EVENT_SECRET = 'test-secret-please-ignore-0123456789';
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (prev === undefined) delete process.env.STOCK_EVENT_SECRET;
     else process.env.STOCK_EVENT_SECRET = prev;
   });
@@ -43,5 +49,23 @@ describe('event signing', () => {
   it('accepts unsigned events (verified:false) with no secret configured', () => {
     delete process.env.STOCK_EVENT_SECRET;
     expect(verifyEventSignature({ a: 1 }, undefined).verified).toBe(false);
+  });
+
+  it('refuses production processing without a sufficiently long secret', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    for (const secret of ['', 'too-short']) {
+      process.env.STOCK_EVENT_SECRET = secret;
+      expect(() => {
+        assertStockEventSigningConfigured();
+      }).toThrow(/signing is not configured/);
+      expect(() => verifyEventSignature({}, undefined)).toThrow(/signing is not configured/);
+      expect(() => signEventPayload({})).toThrow(/signing is not configured/);
+    }
+  });
+
+  it('rejects a valid hex prefix with trailing junk', () => {
+    const payload = { amount: '10.00' };
+    const signature = signEventPayload(payload);
+    expect(() => verifyEventSignature(payload, `${signature ?? ''}junk`)).toThrow(/malformed/);
   });
 });

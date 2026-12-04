@@ -1,16 +1,18 @@
 {
-  "updatedOn": "2026-11-25",
+  "updatedOn": "2026-12-04",
   "protectedLiveOutlets": [
     "Tvanamm_Araku",
     "Tvanamm_Bangalore",
     "Tvanamm_Gowlidoddi",
     "Tvanamm_Ramalayam"
   ],
-  "productionStockChangesThisSession": false,
+  "productionStockChangesThisSession": true,
   "statusMeaning": {
     "implemented_local": "Code exists locally; deployment and operational acceptance are not complete",
     "pending": "Implementation or verification remains",
-    "business_input": "Requires measured data or account configuration"
+    "business_input": "Requires measured data or account configuration",
+    "deployed_pending_acceptance": "Existing implementation is deployed; actual branch/device acceptance remains pending",
+    "tested_pending_release": "Updated software passed automated tests; production release verification is pending"
   },
   "items": [
     {
@@ -20,35 +22,35 @@
     },
     {
       "id": "alert_pilot_scope",
-      "status": "implemented_local"
+      "status": "deployed_pending_acceptance"
     },
     {
       "id": "opening_count_recovery",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "0019_opening_stock_submissions.sql"
     },
     {
       "id": "owner_outlet_rollout",
-      "status": "implemented_local",
+      "status": "tested_pending_release",
       "migration": "0020_owner_outlet_rollout.sql"
     },
     {
       "id": "event_worker_pilot_and_cutoff",
-      "status": "implemented_local"
+      "status": "deployed_pending_acceptance"
     },
     {
       "id": "notification_backoff_and_recovery",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "0021_low_stock_delivery_retries.sql"
     },
     {
       "id": "worker_status_and_stale_run_visibility",
-      "status": "implemented_local",
+      "status": "tested_pending_release",
       "migration": "0022_worker_status.sql"
     },
     {
       "id": "worker_hosting_and_operational_acceptance",
-      "status": "pending"
+      "status": "tested_pending_release"
     },
     {
       "id": "sop_measurements_and_approval",
@@ -56,8 +58,8 @@
     },
     {
       "id": "materials_units_recipe_mapping",
-      "status": "implemented_local",
-      "evidence": "SOP coverage screen: per menu item stage (SOP → Stock items → recipe → publish → Billing link), unmatched ingredient names, outlet-created items without recipes. Actual mapping work needs approved SOP data."
+      "status": "deployed_pending_acceptance",
+      "evidence": "SOP coverage screen: per menu item stage (SOP \u2192 Stock items \u2192 recipe \u2192 publish \u2192 Billing link), unmatched ingredient names, outlet-created items without recipes. Actual mapping work needs approved SOP data."
     },
     {
       "id": "physical_opening_counts",
@@ -69,29 +71,29 @@
     },
     {
       "id": "warehouse_production_supplier_return_screens",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "evidence": "Production planning, one-time material issue, actual output, finalization; supplier return quarantine, dispatch and resolution recording. Review forms and retry protection; browser acceptance pending. Financial/refund execution and replacement receiving remain separate."
     },
     {
       "id": "prepared_base_posting",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "0026_prepared_batch_posting.sql",
       "evidence": "Outlet records prepared bases from published intermediate recipes; scaled raw inputs issued once, retry-safe on submission id; sales draw from the base; leftover discard; POS Prepared bases section. 9 integration tests."
     },
     {
       "id": "stock_offline_queue_recovery",
-      "status": "implemented_local",
-      "evidence": "POS device queue (IndexedDB) for purchases, wastage, prepared bases and discards; per-employee, ordered, idempotent resend; refused entries kept until dismissed. Counts remain unavailable. Device acceptance pending."
+      "status": "tested_pending_release",
+      "evidence": "POS device queue (IndexedDB) for purchases, wastage, prepared bases and discards; per-employee, ordered, idempotent resend; refused entries kept until dismissed. Counts submit online for Central/owner approval and do not enter the offline queue. Device acceptance pending."
     },
     {
       "id": "cross_system_result_consumer_and_reconciliation",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "billing 0044_stock_sync_results.sql",
       "evidence": "Stock results consumed into Billing; dead-lettered events emit SaleConsumptionFailed; per-outlet business-day reconciliation (delivery, processing, result, recipe-vs-ledger) on the integration screen."
     },
     {
       "id": "stock_payment_refund_acceptance",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "0027_stock_order_refunds.sql",
       "evidence": "Owner cancel of unpaid orders; Central cancel + Razorpay refund of paid, unallocated orders; refund row before API call with notes lookup on retry; refund.* webhooks; late capture after cancel recorded. Tested with the Razorpay stub only; Razorpay test-mode callback acceptance pending."
     },
@@ -106,7 +108,7 @@
     },
     {
       "id": "shiprocket_booking_tracking_returns_reconciliation",
-      "status": "pending"
+      "status": "tested_pending_release"
     },
     {
       "id": "outlet_hardware_and_offline_acceptance",
@@ -118,51 +120,72 @@
     },
     {
       "id": "production_migrations_and_scoped_rollout",
-      "status": "pending"
+      "status": "tested_pending_release"
     },
     {
       "id": "verified_prepaid_fulfilment",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "evidence": "Approval, allocation and dispatch require matching captured payment; webhook-only capture retains provider payment ID"
     },
     {
       "id": "shipment_preparation_drafts",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "0023_shipment_preparation.sql",
       "evidence": "Prepaid-only draft form, missing-details checklist, revision checks, retry recovery and org/warehouse authorization; no provider booking"
     },
     {
       "id": "transfer_receipt_recovery",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "migration": "0024_transfer_receipt_submissions.sql",
       "evidence": "Serialized receipts; stable submission reference; duplicate, over-receipt and cross-org guards; shortages cleared from transit"
     },
     {
       "id": "warehouse_transfer_screens",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "evidence": "Multi-item batch selection, transfer drafts, dispatch review, partial receipt review, stable receipt references, organization-scoped stock and transfer lists; browser/device acceptance pending"
     },
     {
       "id": "warehouse_production_and_return_safety",
-      "status": "implemented_local",
+      "status": "deployed_pending_acceptance",
       "evidence": "Production row locks and single material issue, organization checks, new output batch requirement, supplier-return submission IDs, exact-batch unallocated quantity checks and atomic rollback on shortages"
     }
   ],
   "latestValidation": {
-    "environment": "fresh isolated local billing and stock databases",
-    "testsPassed": 503,
-    "testFilesPassed": 81,
-    "lint": "passed for changed files",
+    "environment": "isolated local Billing and Stock databases",
+    "testsPassed": 540,
+    "testFilesPassed": 90,
+    "lint": "passed",
     "typecheck": "passed",
     "adminBuild": "passed",
     "billingBuild": "passed",
-    "browserDeviceAcceptance": "pending",
-    "productionDeployment": "not performed"
+    "productionDependencyAudit": "zero vulnerabilities",
+    "browserDeviceAcceptance": "browser host unavailable; actual local app login, count submission, duplicate retry and owner approval passed; real outlet-device acceptance pending",
+    "productionDeployment": "release in preparation; production migrations, shared event signing and scoped Balaji counts/alerts configured",
+    "productionConfiguration": {
+      "billingMigration": "0036_refund_lines_unique.sql applied",
+      "stockMigration": "0028_courier_bookings.sql applied",
+      "eventSigning": "matching sensitive production configuration added to both apps",
+      "pilot": "Balaji Nagar only; counts and alerts enabled; no opening quantities invented",
+      "shipping": "disabled pending provider account, products, pickup and acceptance"
+    }
   },
   "launchDecisions": {
     "stockOrderPayment": "prepaid_only",
     "cod": "deferred",
     "pilotProducts": "tea powders mentioned; exact list pending from user",
     "pickupCity": "pending from user"
+  },
+  "launchBlockers": [
+    "Chef approval and remaining SOP measurements; last production audit found 28 drafts and 18 missing entries out of 128",
+    "Measured opening quantities for the Balaji Nagar pilot",
+    "Publication and Billing linkage of approved recipes",
+    "Razorpay live account and webhook configuration plus provider callback/refund acceptance",
+    "Shiprocket API account, exact pilot products, pickup and measured packages plus provider acceptance",
+    "Actual outlet-device/offline checks and one full pilot day of reconciliation"
+  ],
+  "pilotOutlet": {
+    "name": "Tvanamm_Balaji Nagar",
+    "ownership": "centrally_owned",
+    "countAndAlertManagement": "Central; no franchise-owner assignment is created"
   }
 }

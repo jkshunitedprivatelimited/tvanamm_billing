@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { withStockActorContext, stockSystemContext, type Pool, type StockPool } from '@jksh/db';
 import { deliverBillingEventsToStock, processStockInbox } from './relay';
 import { consumeStockResults } from './sync-results';
+import { assertStockEventSigningConfigured } from './events';
 
 const schema = z.object({
   organizationId: z.uuid(),
@@ -32,6 +33,7 @@ export async function runStockEventCycle(billing: Pool, stock: StockPool, organi
   const scope = schema.safeParse(events.config);
   if (!scope.success || (organizationId && scope.data.organizationId !== organizationId))
     return { paused: true, reason: 'invalid_scope', ...empty };
+  assertStockEventSigningConfigured();
   const delivery = await deliverBillingEventsToStock(billing, stock, { scope: scope.data });
   const inbox = await processStockInbox(stock, { scope: scope.data });
   const results = await consumeStockResults(billing, stock);

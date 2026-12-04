@@ -98,7 +98,16 @@ async function fixture(baseUnit = 'g', counted = true) {
     saveLowStockRule(stock, owner, outletId, { itemId: item.id, quantity, unit, enabled });
   const row = async () =>
     (await listLowStockItems(stock, owner, outletId)).find((r) => r.itemId === item.id);
-  return { outletId, franchiseId, itemId: item.id, owner, move, save, row };
+  return {
+    outletId,
+    franchiseId,
+    itemId: item.id,
+    owner,
+    move,
+    save,
+    row,
+    scope: { organizationId: ORG, outletIds: [outletId] },
+  };
 }
 
 async function events(outletId: string): Promise<LowStockEvent[]> {
@@ -242,24 +251,24 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
     expect((await f.row())?.low).toBe(false);
     expect(await events(f.outletId)).toHaveLength(0);
     await f.move('5');
-    await scanLowStockRules(stock);
+    await scanLowStockRules(stock, 500, f.scope);
     expect((await f.row())?.trackingStarted).toBe(true);
     expect((await f.row())?.low).toBe(true);
   });
-  it('starts unconfigured and opens exactly at the converted kg limit, without repeat alerts', async () => {
+  it('starts with an empty-stock limit and opens exactly at the configured kg limit, without repeat alerts', async () => {
     const f = await fixture();
     await f.move('3001');
-    expect((await f.row())?.threshold).toBeNull();
+    expect((await f.row())?.threshold).toBe('0.000000');
     await f.save('3', 'kg');
     expect((await f.row())?.threshold).toBe('3000.000000');
     expect(await events(f.outletId)).toHaveLength(0);
     await f.move('-1');
-    await scanLowStockRules(stock);
-    await scanLowStockRules(stock);
+    await scanLowStockRules(stock, 500, f.scope);
+    await scanLowStockRules(stock, 500, f.scope);
     expect((await f.row())?.low).toBe(true);
     expect(await events(f.outletId)).toHaveLength(1);
     await f.move('-10');
-    await scanLowStockRules(stock);
+    await scanLowStockRules(stock, 500, f.scope);
     expect(await events(f.outletId)).toHaveLength(1);
   });
   it('supports litres, counts, zero limits and rejects dimension mismatches', async () => {
@@ -278,9 +287,9 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
     const f = await fixture();
     await f.save('10');
     await f.move('11');
-    await scanLowStockRules(stock);
+    await scanLowStockRules(stock, 500, f.scope);
     await f.move('-1');
-    await scanLowStockRules(stock);
+    await scanLowStockRules(stock, 500, f.scope);
     const all = await events(f.outletId);
     expect(all.map((e) => e.state)).toEqual(['low', 'resolved', 'low']);
     expect(all[0]?.episodeId).toBe(all[1]?.episodeId);
@@ -309,7 +318,7 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
     await f.save('10');
     expect((await f.row())?.quantity).toBe('20.000000');
     await stock.query("update stock.batches set status = 'quarantined' where id = $1", [active.id]);
-    await scanLowStockRules(stock);
+    await scanLowStockRules(stock, 500, f.scope);
     expect((await f.row())?.low).toBe(true);
   });
   it('rejects cross-franchise and cross-organization configuration and protects rules with RLS', async () => {
@@ -351,7 +360,10 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
   it('serializes concurrent scans and retries notification delivery without duplicates or reopened notices', async () => {
     const f = await fixture();
     await f.save('10');
-    await Promise.all([scanLowStockRules(stock), scanLowStockRules(stock)]);
+    await Promise.all([
+      scanLowStockRules(stock, 500, f.scope),
+      scanLowStockRules(stock, 500, f.scope),
+    ]);
     expect(await events(f.outletId)).toHaveLength(1);
     let fail = true;
     const receiver = async (event: LowStockEvent) => {
@@ -361,7 +373,7 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
         throw new Error('Lost acknowledgement');
       }
     };
-    expect((await deliverLowStockEvents(stock, receiver, 500)).failed).toBe(1);
+    expect((await deliverLowStockEvents(stock, receiver, 500, f.scope)).failed).toBe(1);
     // Backoff prevents immediate retries, and recovery reuses the immutable event.
     const pending = await stock.query<{ id: string }>(
       "select id from stock.low_stock_events where payload->>'outletId'=$1 and delivered_at is null",
@@ -369,7 +381,7 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
     );
     const pendingId = pending.rows[0]?.id;
     if (!pendingId) throw new Error('Missing pending notification');
-    expect((await deliverLowStockEvents(stock, receiver, 500)).failed).toBe(0);
+    expect((await deliverLowStockEvents(stock, receiver, 500, f.scope)).failed).toBe(0);
     await expect(retryLowStockEvent(stock, f.owner, pendingId)).rejects.toMatchObject({
       code: 'forbidden',
     });
@@ -377,7 +389,7 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
       retryLowStockEvent(stock, stockSystemActor(randomUUID()), pendingId),
     ).rejects.toMatchObject({ code: 'not_found' });
     await retryLowStockEvent(stock, sys, pendingId);
-    await deliverLowStockEvents(stock, receiver, 500);
+    await deliverLowStockEvents(stock, receiver, 500, f.scope);
     let notices = await billing.query<{ recipient_role: string; resolved_at: Date | null }>(
       'select * from identity.notifications where outlet_id = $1',
       [f.outletId],
@@ -388,8 +400,8 @@ describe.skipIf(!RUN)('Low-stock limits and durable notification delivery', () =
       'franchise_owner',
     ]);
     await f.move('20');
-    await scanLowStockRules(stock);
-    await deliverLowStockEvents(stock, receiver, 500);
+    await scanLowStockRules(stock, 500, f.scope);
+    await deliverLowStockEvents(stock, receiver, 500, f.scope);
     const first = (await events(f.outletId))[0];
     if (!first) throw new Error('Missing low event');
     await receiveLowStockNotification(billing, first);

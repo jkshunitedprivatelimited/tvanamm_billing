@@ -7,6 +7,7 @@ import {
   listEmployeeStockEntries,
   listPreparationRecipes,
   listPreparedBatches,
+  getOutletCountItemIds,
 } from '@jksh/stock';
 import { requireOperator } from '@/server/auth';
 import { stockDb, operatorStockActor } from '@/server/stock';
@@ -24,16 +25,18 @@ export default async function EmployeeStockPage() {
   let content;
   try {
     const stockActor = await operatorStockActor(actor);
-    const [items, entries, recipes, batches] = await Promise.all([
+    const [items, entries, recipes, batches, countItemIds] = await Promise.all([
       listItems(stockDb(), stockActor, { organizationId: stockActor.organizationId, limit: 500 }),
       listEmployeeStockEntries(stockDb(), stockActor),
       // Optional section: if it is unavailable, purchases and wastage still work.
       listPreparationRecipes(stockDb(), stockActor).catch(() => []),
       listPreparedBatches(stockDb(), stockActor, actor.outletId).catch(() => []),
+      getOutletCountItemIds(stockDb(), stockActor.organizationId, actor.outletId),
     ]);
     content = (
       <StockQueueProvider employeeId={actor.employeeId ?? ''}>
         <StockEntryClient
+          countItemIds={countItemIds}
           expenses={expenses}
           items={items
             // Prepared bases are recorded and discarded in their own section.

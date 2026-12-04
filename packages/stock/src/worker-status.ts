@@ -2,16 +2,32 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { withStockActorContext, stockSystemContext, type StockPool } from '@jksh/db';
 
+interface WorkerResult {
+  paused: boolean;
+  reason?: string | null;
+  failed?: number;
+  deadLettered?: number;
+  delivery?: { failed: number; deadLettered?: number };
+  inbox?: { failed: number; deadLettered?: number };
+  results?: { failed: number; deadLettered?: number };
+}
+
+export function stockWorkerFailed(result: WorkerResult): boolean {
+  return (
+    result.reason === 'invalid_scope' ||
+    [result, result.delivery, result.inbox, result.results].some(
+      (step) => (step?.failed ?? 0) > 0 || (step?.deadLettered ?? 0) > 0,
+    )
+  );
+}
+
 /** Hosted workers only: a manual relay must not imply that a scheduler is alive.
  * No provider payloads or raw error messages are persisted. */
-export async function monitorStockWorker<
-  T extends {
-    paused: boolean;
-    failed?: number;
-    delivery?: { failed: number };
-    inbox?: { failed: number };
-  },
->(pool: StockPool, worker: 'events' | 'alerts', run: () => Promise<T>): Promise<T> {
+export async function monitorStockWorker<T extends WorkerResult>(
+  pool: StockPool,
+  worker: 'events' | 'alerts' | 'shipping',
+  run: () => Promise<T>,
+): Promise<T> {
   const flag = await withStockActorContext(
     pool,
     stockSystemContext(),
@@ -46,13 +62,7 @@ export async function monitorStockWorker<
     );
   try {
     const result = await run();
-    await finish(
-      result.paused
-        ? 'paused'
-        : result.failed || result.delivery?.failed || result.inbox?.failed
-          ? 'failed'
-          : 'completed',
-    );
+    await finish(stockWorkerFailed(result) ? 'failed' : result.paused ? 'paused' : 'completed');
     return result;
   } catch (error) {
     await finish('failed').catch(() => undefined);

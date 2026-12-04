@@ -271,9 +271,22 @@ export {
 } from './procurement';
 export * from './low-stock';
 export { runLowStockAlertCycle } from './alert-cycle';
-export { listOwnerPilotOutlets } from './owner-rollout';
+export { listOwnerPilotOutlets, getOutletCountItemIds } from './owner-rollout';
 export { runStockEventCycle } from './event-cycle';
-export { monitorStockWorker } from './worker-status';
+export { monitorStockWorker, stockWorkerFailed } from './worker-status';
+export {
+  bookCourierDispatch,
+  refreshCourierDispatch,
+  listCourierDispatches,
+  listOrderCourierBookings,
+  runCourierTrackingCycle,
+  type CourierBookingView,
+} from './shipping';
+export {
+  httpShiprocketGateway,
+  resolveShiprocketGateway,
+  type ShiprocketGateway,
+} from './shiprocket';
 export {
   getShipmentPreparation,
   saveShipmentPreparation,

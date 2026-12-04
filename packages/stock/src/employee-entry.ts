@@ -5,6 +5,7 @@ import { StockError } from './errors';
 import { postMovement } from './ledger';
 import { recordStockAudit } from './audit';
 import { toBaseQuantity } from './units';
+import { getOutletCountItemIds } from './owner-rollout';
 
 export const employeeStockEntrySchema = z
   .object({
@@ -93,6 +94,16 @@ export async function recordEmployeeStockEntry(
   const { employeeId, outletId } = requireEmployee(actor);
   await assertOutletInFranchise(pool, actor, outletId);
   const cmd = employeeStockEntrySchema.parse(input);
+  if (cmd.kind === 'count') {
+    const countItems = await getOutletCountItemIds(pool, actor.organizationId, outletId);
+    if (countItems === null)
+      throw new StockError('forbidden', 'Stock counting is not enabled for this outlet yet');
+    if (!countItems.includes(cmd.itemId))
+      throw new StockError(
+        'conflict',
+        'Ask your owner to save the opening quantity for this item first',
+      );
+  }
   await withStockActorContext(pool, stockSystemContext(), async (c) => {
     // Validate before persisting so a bad item or unit cannot leave an unrecoverable request.
     if (cmd.itemId !== 'other') {

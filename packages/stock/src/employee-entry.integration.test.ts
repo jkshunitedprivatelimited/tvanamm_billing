@@ -12,6 +12,9 @@ import {
 } from './employee-entry';
 import { approveCountAdjustments } from './warehouse-ops';
 import { listLocalInwardsForOutlet, listWastageForOutlet } from './reads';
+import { setStockFeatureFlag } from './offline';
+import { saveOpeningStock } from './opening-stock';
+import { getOutletCountItemIds } from './owner-rollout';
 const ORG = '01000000-0000-4000-8000-000000000001';
 let pool: StockPool;
 const sys = stockSystemActor(ORG);
@@ -21,7 +24,11 @@ beforeAll(async () => {
   await stockMigrate(pool);
 });
 afterAll(async () => {
-  if (process.env.STOCK_DATABASE_URL) await pool.end();
+  if (process.env.STOCK_DATABASE_URL) {
+    await setStockFeatureFlag(pool, sys, 'stock.owner_portal.enabled', false);
+    await setStockFeatureFlag(pool, sys, 'stock.enabled', false);
+    await pool.end();
+  }
 });
 async function fixture() {
   const outletId = randomUUID(),
@@ -129,6 +136,14 @@ describe.skipIf(!process.env.STOCK_DATABASE_URL)('Employee stock entries', () =>
   });
   it('records wastage once, never creates another expense, and submits counts without changing stock until owner approval', async () => {
     const f = await fixture();
+    await setStockFeatureFlag(pool, sys, 'stock.enabled', true);
+    await setStockFeatureFlag(pool, sys, 'stock.owner_portal.enabled', true, {
+      organizationId: ORG,
+      outletIds: [f.outletId],
+    });
+    await saveOpeningStock(pool, sys, f.outletId, {
+      lines: [{ itemId: f.item.id, quantity: '0' }],
+    });
     await recordEmployeeStockEntry(pool, f.actor, 'A', f.command, f.expense);
     const waste = {
       ...f.command,
@@ -153,7 +168,10 @@ describe.skipIf(!process.env.STOCK_DATABASE_URL)('Employee stock entries', () =>
       quantity: '8',
       reason: 'Evening physical count',
     };
-    await recordEmployeeStockEntry(pool, f.actor, 'A', count, f.expense);
+    await Promise.all([
+      recordEmployeeStockEntry(pool, f.actor, 'A', count, f.expense),
+      recordEmployeeStockEntry(pool, f.actor, 'A', count, f.expense),
+    ]);
     expect(await f.balance()).toBe(9000);
     await expect(approveCountAdjustments(pool, f.actor, count.id)).rejects.toMatchObject({
       code: 'forbidden',
@@ -163,6 +181,37 @@ describe.skipIf(!process.env.STOCK_DATABASE_URL)('Employee stock entries', () =>
     ).rejects.toMatchObject({ code: 'forbidden' });
     await approveCountAdjustments(pool, f.owner, count.id);
     expect(await f.balance()).toBe(8000);
+  });
+
+  it('limits counting to enabled pilot items and accepts a zero physical count', async () => {
+    const f = await fixture();
+    const count = { ...f.command, id: randomUUID(), kind: 'count', quantity: '0' };
+    await setStockFeatureFlag(pool, sys, 'stock.enabled', true);
+    await setStockFeatureFlag(pool, sys, 'stock.owner_portal.enabled', true, {
+      organizationId: ORG,
+      outletIds: [randomUUID()],
+    });
+    expect(await getOutletCountItemIds(pool, ORG, f.outletId)).toBeNull();
+    await expect(
+      recordEmployeeStockEntry(pool, f.actor, 'A', count, f.expense),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await setStockFeatureFlag(pool, sys, 'stock.owner_portal.enabled', true, {
+      organizationId: ORG,
+      outletIds: [f.outletId],
+    });
+    expect(await getOutletCountItemIds(pool, ORG, f.outletId)).toEqual([]);
+    await expect(
+      recordEmployeeStockEntry(pool, f.actor, 'A', count, f.expense),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await saveOpeningStock(pool, sys, f.outletId, {
+      lines: [{ itemId: f.item.id, quantity: '1000' }],
+    });
+    expect(await getOutletCountItemIds(pool, ORG, f.outletId)).toEqual([f.item.id]);
+    await recordEmployeeStockEntry(pool, f.actor, 'A', count, f.expense);
+    expect(await f.balance()).toBe(1000);
+    await approveCountAdjustments(pool, f.owner, count.id);
+    expect(await f.balance()).toBe(0);
+    expect(f.expenses.size).toBe(0);
   });
   it('records unlisted wastage once, makes it visible to the owner, and leaves balances and expenses unchanged', async () => {
     const f = await fixture();
@@ -249,6 +298,11 @@ describe.skipIf(!process.env.STOCK_DATABASE_URL)('Employee stock entries', () =>
   });
   it('blocks supply-only tea powder from local purchases but allows counts', async () => {
     const f = await fixture();
+    await setStockFeatureFlag(pool, sys, 'stock.enabled', true);
+    await setStockFeatureFlag(pool, sys, 'stock.owner_portal.enabled', true, {
+      organizationId: ORG,
+      outletIds: [f.outletId],
+    });
     const tea = await createItem(pool, sys, {
       organizationId: ORG,
       sku: randomUUID(),
@@ -258,6 +312,7 @@ describe.skipIf(!process.env.STOCK_DATABASE_URL)('Employee stock entries', () =>
       baseUnit: 'g',
       supplyRule: 'jksh_required',
     });
+    await saveOpeningStock(pool, sys, f.outletId, { lines: [{ itemId: tea.id, quantity: '0' }] });
     const cmd = { ...f.command, itemId: tea.id, unit: 'kg' };
     await expect(
       recordEmployeeStockEntry(pool, f.actor, 'A', cmd, f.expense),

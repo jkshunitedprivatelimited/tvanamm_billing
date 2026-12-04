@@ -14,7 +14,7 @@
     "@jksh/config": "*",
     "@jksh/contracts": "*",
     "@jksh/db": "*",
-    "zod": "^4.3.5"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@types/node": "^24.10.1",

@@ -24,7 +24,10 @@ try {
       console.info('[stock-events]', result);
       if (
         once &&
-        (result.delivery.failed || result.inbox.failed || result.reason === 'invalid_scope')
+        (result.delivery.failed ||
+          result.inbox.failed ||
+          result.results.failed ||
+          result.reason === 'invalid_scope')
       )
         process.exitCode = 1;
     } catch {

@@ -1,10 +1,17 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { z } from 'zod';
-import { getShipmentPreparation, getStockOrder, listWarehouses } from '@jksh/stock';
+import {
+  getShipmentPreparation,
+  getStockOrder,
+  listWarehouses,
+  listCourierDispatches,
+  isStockFeatureEnabled,
+} from '@jksh/stock';
 import { requireAdminActor } from '@/server/auth';
 import { stockActorFor, stockDb } from '@/server/stock';
 import { ShippingPreparation } from './shipping-preparation';
+import { CourierParcels } from './courier-parcels';
 
 export default async function ShippingPage({
   params,
@@ -26,6 +33,16 @@ export default async function ShippingPage({
   ]);
   const warehouse = warehouses.find((w) => w.id === warehouseId.data);
   if (!warehouse) notFound();
+  const dispatches = await listCourierDispatches(
+    stockDb(),
+    stockActor,
+    orderId.data,
+    warehouseId.data,
+  );
+  const courierEnabled =
+    !!process.env.SHIPROCKET_EMAIL &&
+    !!process.env.SHIPROCKET_PASSWORD &&
+    (await isStockFeatureEnabled(stockDb(), 'stock.shipping.enabled'));
   return (
     <main>
       <Link href="/stock/ops/fulfilment">← Outlet deliveries</Link>
@@ -38,6 +55,7 @@ export default async function ShippingPage({
         courier, request pickup or move stock.
       </p>
       <ShippingPreparation orderId={orderId.data} warehouseId={warehouseId.data} initial={draft} />
+      <CourierParcels dispatches={dispatches} enabled={courierEnabled} />
     </main>
   );
 }

@@ -539,6 +539,7 @@ describe.skipIf(!RUN)('Prepaid delivery preparation', () => {
       pickupLocation: 'Test warehouse',
       recipientName: 'Test receiver',
       recipientPhone: '9999999999',
+      recipientEmail: 'receiver@example.test',
       address: 'Test address',
       city: 'Bengaluru',
       state: 'Karnataka',

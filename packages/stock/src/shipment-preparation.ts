@@ -11,6 +11,7 @@ export const shipmentPreparationSchema = z
     pickupLocation: z.string().trim().max(100),
     recipientName: z.string().trim().max(100),
     recipientPhone: z.string().trim().max(20),
+    recipientEmail: z.string().trim().max(254).optional(),
     address: z.string().trim().max(500),
     city: z.string().trim().max(100),
     state: z.string().trim().max(100),
@@ -35,6 +36,7 @@ export function shipmentPreparationMissing(details: ShipmentPreparationDetails):
   ] as const)
     if (!details[key]) missing.push(label);
   if (!/^\+?\d{10,15}$/.test(details.recipientPhone)) missing.push('Valid receiver phone');
+  if (!z.email().safeParse(details.recipientEmail).success) missing.push('Valid receiver email');
   if (!/^[1-9]\d{5}$/.test(details.pincode)) missing.push('Valid six-digit delivery PIN code');
   if (!details.weightKg) missing.push('Packed weight in kg');
   if (!details.lengthCm || !details.widthCm || !details.heightCm)

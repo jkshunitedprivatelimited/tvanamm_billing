@@ -31,10 +31,12 @@ export function StockEntryClient({
   items,
   entries,
   expenses = [],
+  countItemIds = null,
 }: {
   items: Item[];
   entries: Entry[];
   expenses?: ExpenseView[];
+  countItemIds?: string[] | null;
 }) {
   const router = useRouter();
   const queue = useStockActionQueue();
@@ -47,7 +49,9 @@ export function StockEntryClient({
   const otherExpense = kind === 'purchase' && itemId === 'other-expense';
   const visibleEntries = entries.filter((e) => e.result && e.command.kind === kind);
   const availableItems = items.filter(
-    (i) => kind !== 'purchase' || i.supplyRule !== 'jksh_required',
+    (i) =>
+      (kind !== 'purchase' || i.supplyRule !== 'jksh_required') &&
+      (kind !== 'count' || !!countItemIds?.includes(i.id)),
   );
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState<EmployeeStockEntry['unit']>('ml');
@@ -98,7 +102,7 @@ export function StockEntryClient({
       );
       router.refresh();
     } catch (e) {
-      if (queue && isNetworkFailure(e)) {
+      if (queue && command.kind !== 'count' && isNetworkFailure(e)) {
         // No connection: keep the exact entry on this device and send it later.
         const name =
           command.itemId === 'other'
@@ -149,21 +153,21 @@ export function StockEntryClient({
               ? 'Purchases & expenses'
               : k === 'wastage'
                 ? 'Record wastage'
-                : 'Stock count · Coming soon'}
+                : 'Stock count'}
           </button>
         ))}
       </nav>
-      {kind === 'count' ? (
+      {kind === 'count' && !countItemIds?.length ? (
         <section className="card">
-          <span className="chip">Coming soon</span>
           <h2>Check what’s left in your outlet</h2>
           <p>
             A stock count means checking the actual quantity you have — for example, 5 litres of
             milk or 2 kg of sugar.
           </p>
           <p>
-            This feature will compare your count with the recorded balance to help spot differences.
-            Stock counting is not available yet.
+            {countItemIds === null
+              ? 'Stock counting has not been enabled for this outlet yet.'
+              : 'Ask your owner to save the opening quantities first. You can then submit a count for review.'}
           </p>
           <p>You can continue billing and recording purchases and wastage.</p>
         </section>
@@ -229,7 +233,9 @@ export function StockEntryClient({
             <p>
               {kind === 'purchase'
                 ? 'Stock purchases need stock setup for this outlet. To record spending only, choose Expense only — including milk or sugar.'
-                : 'Record only the quantity that was lost.'}
+                : kind === 'count'
+                  ? 'Count the quantity physically present, including zero. Stay online when submitting a count. Your owner reviews it before stock changes.'
+                  : 'Record only the quantity that was lost.'}
             </p>
           </section>
           {otherExpense ? (
@@ -268,12 +274,16 @@ export function StockEntryClient({
               <h2>
                 {kind === 'purchase'
                   ? `Record ${item?.name ?? 'item'} purchase`
-                  : 'Record wasted stock'}
+                  : kind === 'count'
+                    ? 'Submit a stock count'
+                    : 'Record wasted stock'}
               </h2>
               <p>
                 {kind === 'purchase'
                   ? 'Enter the quantity received and total amount paid. No separate expense entry is needed.'
-                  : 'Enter only the quantity lost. Don’t record the same loss twice.'}
+                  : kind === 'count'
+                    ? 'Enter what you measured now. Submit each item once and include when you counted it.'
+                    : 'Enter only the quantity lost. Don’t record the same loss twice.'}
               </p>
               {otherWastage ? (
                 <p className="muted">
@@ -304,7 +314,7 @@ export function StockEntryClient({
                       required
                       type="number"
                       step="0.000001"
-                      min={0.000001}
+                      min={kind === 'count' ? 0 : 0.000001}
                       max="99999999"
                       value={quantity}
                       onChange={(e) => setQuantity(e.target.value)}
@@ -384,7 +394,9 @@ export function StockEntryClient({
                     placeholder={
                       kind === 'purchase'
                         ? 'Where you bought it or why it was needed'
-                        : 'Describe what happened'
+                        : kind === 'count'
+                          ? 'For example: shelf count at closing, 9 pm'
+                          : 'Describe what happened'
                     }
                     onChange={(e) => setReason(e.target.value)}
                   />
@@ -402,7 +414,9 @@ export function StockEntryClient({
                     ? 'Retry saving'
                     : kind === 'purchase'
                       ? 'Save purchase & expense'
-                      : 'Save wastage'}
+                      : kind === 'count'
+                        ? 'Submit count for review'
+                        : 'Save wastage'}
               </button>
             </form>
           ) : null}
@@ -413,7 +427,13 @@ export function StockEntryClient({
             </p>
           ) : null}
           <section className="card">
-            <h2>{kind === 'purchase' ? 'Your expenses this shift' : 'Your recent wastage'}</h2>
+            <h2>
+              {kind === 'purchase'
+                ? 'Your expenses this shift'
+                : kind === 'count'
+                  ? 'Your submitted counts'
+                  : 'Your recent wastage'}
+            </h2>
             {kind === 'purchase'
               ? expenses.map((e) => (
                   <p key={e.id}>

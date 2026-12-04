@@ -27,7 +27,17 @@ function sortValue(value: unknown): unknown {
 
 function eventSecret(): string | undefined {
   const value = process.env.STOCK_EVENT_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!value || value.length < 32)) {
+    throw new StockError('conflict', 'Stock event signing is not configured', {
+      httpStatus: 503,
+    });
+  }
   return value && value.length > 0 ? value : undefined;
+}
+
+/** Fail before claiming a production event, even when the queue is empty. */
+export function assertStockEventSigningConfigured(): void {
+  eventSecret();
 }
 
 /** HMAC-SHA256 of the canonical payload, hex. */
@@ -51,6 +61,8 @@ export function verifyEventSignature(
   if (!signature) {
     throw new StockError('signature_invalid', 'Event signature is required');
   }
+  if (!/^[a-f0-9]{64}$/i.test(signature))
+    throw new StockError('signature_invalid', 'Event signature is malformed');
   const expected = createHmac('sha256', secret).update(canonicalJson(payload)).digest();
   let provided: Buffer;
   try {

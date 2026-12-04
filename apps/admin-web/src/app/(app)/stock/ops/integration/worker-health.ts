@@ -14,7 +14,13 @@ const stateLabels: Record<string, string> = {
 
 /** A missing heartbeat must remain visible even when the other worker is healthy. */
 export function getWorkerHealthViews(workers: IntegrationHealth['workers']) {
-  return expectedWorkers.map(({ worker, label }) => {
+  const visibleWorkers = [
+    ...expectedWorkers,
+    ...(workers.some((w) => w.worker === 'shipping')
+      ? [{ worker: 'shipping', label: 'Courier tracking' }]
+      : []),
+  ];
+  return visibleWorkers.map(({ worker, label }) => {
     const record = workers.find((entry) => entry.worker === worker) ?? null;
     const state = record ? (stateLabels[record.state] ?? record.state) : 'No runs recorded';
 

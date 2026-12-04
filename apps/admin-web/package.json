@@ -18,7 +18,7 @@
     "@jksh/db": "*",
     "@jksh/identity": "*",
     "@jksh/stock": "*",
-    "next": "~16.3.8",
+    "next": "~16.4.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "@supabase/ssr": "^0.5.2",

@@ -12,6 +12,7 @@ const empty: ShipmentPreparationDetails = {
   pickupLocation: '',
   recipientName: '',
   recipientPhone: '',
+  recipientEmail: '',
   address: '',
   city: '',
   state: '',
@@ -60,7 +61,7 @@ export function ShippingPreparation({
       setMessage(
         draft.missing.length
           ? 'Draft saved. Complete the missing details below before booking.'
-          : 'Preparation saved. Courier booking is not enabled yet.',
+          : 'Preparation saved. Review and book the parcel below when courier setup is enabled.',
       );
     } catch (error) {
       setMessage(
@@ -85,6 +86,7 @@ export function ShippingPreparation({
               ['pickupLocation', 'Registered pickup location name'],
               ['recipientName', 'Receiver name'],
               ['recipientPhone', 'Receiver phone'],
+              ['recipientEmail', 'Receiver email'],
               ['address', 'Full delivery address'],
               ['city', 'City'],
               ['state', 'State'],
@@ -94,7 +96,7 @@ export function ShippingPreparation({
             <label key={key}>
               {label}
               <input
-                value={details[key]}
+                value={details[key] ?? ''}
                 maxLength={
                   key === 'address'
                     ? 500
@@ -102,7 +104,9 @@ export function ShippingPreparation({
                       ? 6
                       : key === 'recipientPhone'
                         ? 20
-                        : 100
+                        : key === 'recipientEmail'
+                          ? 254
+                          : 100
                 }
                 onChange={(e) => setDetails({ ...details, [key]: e.target.value })}
               />

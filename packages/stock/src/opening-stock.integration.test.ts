@@ -5,6 +5,7 @@ import { stockMigrate } from '@jksh/db/stock-migrate';
 import { stockSystemActor, type StockActor } from './authorize';
 import { configureOutletStock, createItem, getItemBalances } from './inventory';
 import { saveOpeningStock } from './opening-stock';
+import { listLowStockItems, saveLowStockRule } from './low-stock';
 
 const RUN = !!process.env.STOCK_DATABASE_URL;
 const ORG = '01000000-0000-4000-8000-000000000001';
@@ -86,6 +87,9 @@ describe.skipIf(!RUN)('Opening stock acknowledgements', () => {
       [f.locationId, f.itemId],
     );
     expect(started.rowCount).toBe(1);
+    expect(
+      (await listLowStockItems(pool, f.owner, f.outletId)).find((i) => i.itemId === f.itemId),
+    ).toMatchObject({ enabled: true, threshold: '0.000000', trackingStarted: true });
     await expect(saveOpeningStock(pool, other.owner, other.outletId, input)).rejects.toMatchObject({
       code: 'conflict',
     });
@@ -103,6 +107,22 @@ describe.skipIf(!RUN)('Opening stock acknowledgements', () => {
         input,
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('preserves a chosen warning quantity when opening stock is recorded', async () => {
+    const f = await fixture();
+    await saveLowStockRule(pool, f.owner, f.outletId, {
+      itemId: f.itemId,
+      quantity: '2',
+      unit: 'l',
+      enabled: true,
+    });
+    await saveOpeningStock(pool, f.owner, f.outletId, {
+      lines: [{ itemId: f.itemId, quantity: '5000' }],
+    });
+    expect(
+      (await listLowStockItems(pool, f.owner, f.outletId)).find((i) => i.itemId === f.itemId),
+    ).toMatchObject({ enabled: true, threshold: '2000.000000', low: false });
   });
 
   it('rolls back every line and acknowledgement when any item is invalid', async () => {

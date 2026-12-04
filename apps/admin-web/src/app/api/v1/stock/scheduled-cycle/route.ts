@@ -1,5 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { reconcileCrossSystem, runStockEventCycle } from '@jksh/stock';
+import {
+  reconcileCrossSystem,
+  runStockEventCycle,
+  runLowStockAlertCycle,
+  monitorStockWorker,
+  stockWorkerFailed,
+  runCourierTrackingCycle,
+} from '@jksh/stock';
+import { receiveLowStockNotification } from '@jksh/identity';
 import { apiJson, jsonError } from '@/server/http';
 import { db } from '@/server/pool';
 import { stockDb } from '@/server/stock';
@@ -29,13 +37,43 @@ export async function POST(request: Request) {
     if (!authorized(request)) {
       return apiJson({ error: 'unauthorized' }, { status: 401 });
     }
-    const result = await runStockEventCycle(db(), stockDb());
+    const billing = db();
+    const stock = stockDb();
+    // Each worker records its own outcome. An event-processing outage must not
+    // prevent alerts from running (or hide the alert worker's status).
+    const [events, alerts, shipping] = await Promise.allSettled([
+      monitorStockWorker(stock, 'events', () => runStockEventCycle(billing, stock)),
+      monitorStockWorker(stock, 'alerts', () =>
+        runLowStockAlertCycle(stock, (event) => receiveLowStockNotification(billing, event)),
+      ),
+      monitorStockWorker(stock, 'shipping', () => runCourierTrackingCycle(stock)),
+    ]);
+    const result = events.status === 'fulfilled' ? events.value : null;
+    const alertResult = alerts.status === 'fulfilled' ? alerts.value : null;
+    const shippingResult = shipping.status === 'fulfilled' ? shipping.value : null;
     const hourly = new Date().getUTCMinutes() === 0;
     const reconciliation =
-      !result.paused && hourly && 'organizationId' in result && result.organizationId
-        ? await reconcileCrossSystem(stockDb(), result.organizationId)
+      result && !result.paused && hourly && result.organizationId
+        ? await reconcileCrossSystem(stock, result.organizationId)
         : null;
-    return apiJson({ ...result, reconciliation });
+    const failed =
+      !result ||
+      !alertResult ||
+      !shippingResult ||
+      stockWorkerFailed(result) ||
+      stockWorkerFailed(alertResult) ||
+      stockWorkerFailed(shippingResult);
+    return apiJson(
+      {
+        ...result,
+        events: result ?? { error: 'event_cycle_failed' },
+        alerts: alertResult ?? { error: 'alert_cycle_failed' },
+        shipping: shippingResult ?? { error: 'courier_tracking_failed' },
+        reconciliation,
+        ...(failed ? { error: 'stock_cycle_failed' } : {}),
+      },
+      { status: failed ? 503 : 200 },
+    );
   } catch (error) {
     return jsonError(error);
   }

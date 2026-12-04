@@ -109,6 +109,10 @@ export function OpeningStock({
             Count each item using the unit shown. Leave items blank to start tracking when they
             arrive; enter 0 only if you counted none.
           </p>
+          <p>
+            Each counted item gets an out-of-stock alert at zero. Existing alert limits are kept;
+            you can choose a higher warning quantity below.
+          </p>
           <div className="grid">
             {pending.map((item) => (
               <label key={item.itemId}>

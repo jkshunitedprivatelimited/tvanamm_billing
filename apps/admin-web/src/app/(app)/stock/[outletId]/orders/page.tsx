@@ -2,7 +2,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { z } from 'zod';
 import { listOutlets } from '@jksh/identity';
-import { listOutletOrders, getStockOrder, listStockOrderRefunds } from '@jksh/stock';
+import {
+  listOutletOrders,
+  getStockOrder,
+  listStockOrderRefunds,
+  listOrderCourierBookings,
+} from '@jksh/stock';
 import { requireAdminActor } from '@/server/auth';
 import { db } from '@/server/pool';
 import { stockActorFor, stockDb } from '@/server/stock';
@@ -59,6 +64,9 @@ export default async function OrdersPage({
     sp.order ? getStockOrder(stockDb(), stockActor, sp.order) : null,
   ]);
   if (detail && detail.outletId !== outletId) notFound();
+  const courierBookings = detail
+    ? await listOrderCourierBookings(stockDb(), stockActor, detail.id)
+    : [];
   const refunds =
     detail?.status === 'cancelled'
       ? await listStockOrderRefunds(stockDb(), stockActor, detail.id).catch(() => [])
@@ -95,6 +103,25 @@ export default async function OrdersPage({
           </div>
           <strong>{stages[detail.status]?.[0] ?? detail.status}</strong>
           <p className="muted">{stages[detail.status]?.[1]}</p>
+          {courierBookings.map((parcel) => (
+            <div key={parcel.dispatchId}>
+              <p>
+                {parcel.courier ?? 'Courier'} · {parcel.awb ?? 'Booking in progress'} ·{' '}
+                {parcel.trackingStatus ?? 'Awaiting courier update'}
+              </p>
+              {parcel.trackingUrl ? (
+                <a href={parcel.trackingUrl} target="_blank" rel="noreferrer">
+                  Track parcel
+                </a>
+              ) : null}
+              {parcel.needsReview ? (
+                <p>
+                  Delivery needs Central review. Confirm received quantities only after inspecting
+                  the parcel.
+                </p>
+              ) : null}
+            </div>
+          ))}
           <div className="table-wrap">
             <table>
               <thead>

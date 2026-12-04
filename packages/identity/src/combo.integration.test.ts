@@ -162,7 +162,8 @@ describe.skipIf(!RUN)('Combos - proportional allocation', () => {
       paperWidthMm: 80,
     });
     terminalCredential = term.terminalCredential;
-    pin = String(6000 + (Date.now() % 3000));
+    // This outlet has only this employee; use a non-trivial PIN deterministically.
+    pin = '6842';
     await createEmployee(pool, owner, {
       outletId,
       fullName: 'Combo Ravi',

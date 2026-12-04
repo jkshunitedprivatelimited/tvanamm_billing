@@ -47,6 +47,17 @@ describe.skipIf(!RUN)('Hosted worker status', () => {
       delivery: { failed: 1 },
     }));
     expect((await status())?.state).toBe('failed');
+    for (const result of [
+      { paused: false, results: { failed: 1 } },
+      { paused: false, inbox: { failed: 0, deadLettered: 1 } },
+      { paused: true, reason: 'invalid_scope' },
+    ]) {
+      await monitorStockWorker(pool, 'events', async () => result);
+      expect(await status()).toEqual({
+        state: 'failed',
+        last_success_at: success?.last_success_at,
+      });
+    }
     await expect(
       monitorStockWorker(pool, 'events', async () => {
         throw new Error('Private diagnostic');
