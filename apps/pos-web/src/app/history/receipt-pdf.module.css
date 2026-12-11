@@ -1,0 +1,23 @@
+.export {
+  position: fixed;
+  top: 0;
+  left: -10000px;
+  pointer-events: none;
+  color-scheme: light;
+}
+
+.export :global(.receipt) {
+  color: #111;
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+  overflow-wrap: anywhere;
+}
+
+.export :global(.receipt hr) {
+  border-color: #666;
+}
+
+.export :global(.receipt .row > span:last-child) {
+  flex-shrink: 0;
+}

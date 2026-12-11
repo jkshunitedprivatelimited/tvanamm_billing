@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { BillView, ReceiptSnapshot } from '@jksh/contracts';
 import { ReceiptView } from '../receipt-view';
 import { terminalPaperWidthMm } from '../terminal-prefs';
+import { ReceiptPdfButton } from './receipt-pdf-button';
 
 interface BillListRow {
   id: string;
@@ -62,9 +63,15 @@ export function HistoryClient() {
       <div>
         <div style={{ width: 380, maxWidth: '100%' }}>
           <ReceiptView receipt={receipt} paperWidthMm={terminalPaperWidthMm()} />
-          <div className="no-print" style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-            <button onClick={() => printAndLog(selected.id)}>Reprint</button>
-            <button className="ghost" onClick={() => setReceipt(null)}>
+          <div
+            className="no-print"
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}
+          >
+            <button style={{ width: 'auto' }} onClick={() => printAndLog(selected.id)}>
+              Reprint
+            </button>
+            <ReceiptPdfButton billId={selected.id} receiptNumber={selected.receiptNumber} />
+            <button className="ghost" style={{ width: 'auto' }} onClick={() => setReceipt(null)}>
               Back
             </button>
           </div>
@@ -97,20 +104,30 @@ export function HistoryClient() {
       {error ? <p className="error">{error}</p> : null}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {bills.map((b) => (
-          <button
+          <div
             key={b.id}
-            className="item-card"
-            style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
-            onClick={() => void open(b.id)}
+            style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}
           >
-            <span>
-              <div className="name">{b.receiptNumber}</div>
-              <div className="meta">{new Date(b.committedAt).toLocaleTimeString()}</div>
-            </span>
-            <span>
-              ₹{b.finalTotal} · {b.isComplimentary ? 'Comp' : (b.paymentMethod ?? '-')}
-            </span>
-          </button>
+            <button
+              className="item-card"
+              style={{
+                flex: '1 1 240px',
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+              onClick={() => void open(b.id)}
+            >
+              <span>
+                <div className="name">{b.receiptNumber}</div>
+                <div className="meta">{new Date(b.committedAt).toLocaleTimeString()}</div>
+              </span>
+              <span>
+                ₹{b.finalTotal} · {b.isComplimentary ? 'Comp' : (b.paymentMethod ?? '-')}
+              </span>
+            </button>
+            <ReceiptPdfButton billId={b.id} receiptNumber={b.receiptNumber} />
+          </div>
         ))}
       </div>
     </div>
@@ -167,10 +184,13 @@ function BillDetail({
           <span>₹{bill.remainingRefundable}</span>
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-        <button onClick={onViewReceipt}>View / print receipt</button>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 14 }}>
+        <button style={{ width: 'auto' }} onClick={onViewReceipt}>
+          View / print receipt
+        </button>
+        <ReceiptPdfButton billId={bill.id} receiptNumber={bill.receiptNumber} />
         {canRefund ? (
-          <button className="ghost" onClick={onRefund}>
+          <button className="ghost" style={{ width: 'auto' }} onClick={onRefund}>
             Refund
           </button>
         ) : null}

@@ -17,6 +17,18 @@
 - Every attempt records the acting employee, terminal, bill, time, and result.
 - Employee identity remains absent from the customer copy.
 
+## Saving a receipt as PDF
+
+- Bill history provides **Save as PDF** beside each bill, in bill details and
+  in the receipt preview. It downloads a receipt-numbered file directly.
+- Export loads the existing authorized receipt endpoint and uses the same
+  customer copy and outlet receipt settings as the preview. It does not rerun
+  checkout or change a bill, refund or print-attempt record.
+- The terminal's 58 mm or 80 mm paper preference is preserved. Long receipts
+  continue on additional pages between receipt blocks.
+- The PDF contains the original sale receipt; refund status remains available
+  in bill details.
+
 ## Unpaid Cart Cancellation
 
 - An unpaid cart is temporary local UI state, not a financial transaction.
